@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { App } from './App';
+import LearningApp from './learning/LearningApp';
 import './index.css';
 
 const root = document.getElementById('root');
@@ -18,6 +18,6 @@ if (stored === 'light' || stored === 'dark') {
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <LearningApp />
   </StrictMode>,
 );

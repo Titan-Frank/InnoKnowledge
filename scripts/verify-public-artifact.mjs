@@ -37,8 +37,12 @@ for (const edge of graph.edges) {
   assert(nodeIds.has(String(edge.to_id ?? edge.to)), `Missing edge target '${edge.id}'.`);
 }
 
+const unitFiles = new Map();
 for (const entry of index.units) {
-  const unit = readJson(`data/units/${entry.file}`);
+  if (!unitFiles.has(entry.file)) unitFiles.set(entry.file, readJson(`data/units/${entry.file}`));
+  const fileContent = unitFiles.get(entry.file);
+  const unit = entry.bundled ? fileContent.units?.[entry.node_id] : fileContent;
+  assert(unit, `ApiUnit '${entry.node_id}' is missing from '${entry.file}'.`);
   const serializedUnit = JSON.stringify(unit);
   assert(String(unit.node?.id) === String(entry.node_id), `Unit index mismatch for '${entry.node_id}'.`);
   for (const key of requiredTopLevel) assert(Object.hasOwn(unit, key), `ApiUnit '${entry.node_id}' is missing '${key}'.`);

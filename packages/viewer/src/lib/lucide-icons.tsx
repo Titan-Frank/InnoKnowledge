@@ -1,5 +1,6 @@
 export {
   Search,
+  ArrowRight,
   ZoomIn,
   ZoomOut,
   Maximize2,

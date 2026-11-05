@@ -22,6 +22,7 @@ const artifactVersion = args.get("artifact-version") ?? "v0.1.0";
 const outputDir = resolve(repoRoot, args.get("output") ?? `artifacts/okm-public-${artifactVersion}`);
 const allowUnreviewed = args.has("allow-unreviewed");
 const includeMedia = args.has("include-media");
+const bundleUnits = args.has("bundle-units");
 const sourceCommit = currentCommit();
 const sourceWorktreeDirty = hasDirtyWorktree();
 
@@ -105,6 +106,21 @@ try {
     });
   }
 
+  if (bundleUnits) {
+    for (let start = 0; start < unitIndex.length; start += 32) {
+      const group = unitIndex.slice(start, start + 32);
+      const file = `bundle-${String(Math.floor(start / 32) + 1).padStart(5, "0")}.json`;
+      const units = {};
+      for (const entry of group) {
+        const path = join(outputDir, "data", "units", entry.file);
+        units[entry.node_id] = JSON.parse(readFileSync(path, "utf8"));
+        rmSync(path);
+        entry.file = file; entry.bundled = true;
+      }
+      writeJson(join(outputDir, "data", "units", file), { units }, true);
+    }
+  }
+
   const countRows = await sql`
     SELECT
       (SELECT count(*)::int FROM world_nodes WHERE dataset_id = ${dataset.dataset_id} AND status != 'deprecated') AS nodes,
@@ -126,6 +142,32 @@ try {
     bodies: exportedBodies,
   };
 
+  // The public viewer needs exact textbook/anchor mappings, not inferred book membership.
+  const textbookRows = await sql`
+    SELECT book_id, COALESCE(NULLIF(title, ''), book_id) AS title, outline_json
+    FROM world_textbook_outlines WHERE dataset_id = ${dataset.dataset_id} ORDER BY title, book_id`;
+  const mentionRows = await sql`
+    SELECT DISTINCT source_id, anchor_ref, target_id FROM world_mentions
+    WHERE dataset_id = ${dataset.dataset_id} AND target_type = 'node'`;
+  const textbookIndex = {};
+  for (const row of textbookRows) {
+    const outline = row.outline_json && typeof row.outline_json === 'object' ? row.outline_json : {};
+    textbookIndex[row.book_id] = { outline, anchors: {}, nodes: [] };
+  }
+  for (const row of mentionRows) {
+    const book = textbookIndex[row.source_id];
+    if (!book || !activeNodeIds.has(String(row.target_id))) continue;
+    (book.anchors[row.anchor_ref] ??= []).push(row.target_id);
+    book.nodes.push(row.target_id);
+  }
+  for (const book of Object.values(textbookIndex)) book.nodes = [...new Set(book.nodes)];
+  const catalog = { dataset_id: dataset.dataset_id, books: textbookRows.map(row => ({
+    book_id: row.book_id, title: row.title, subject: row.outline_json?.subject ?? null,
+    stage: row.outline_json?.stage ?? null, grade: row.outline_json?.grade ?? null,
+    publisher: row.outline_json?.publisher ?? null,
+  })) };
+  writeJson(join(outputDir, "data", "learning.json"), { catalog, books: textbookIndex });
+
   writeJson(join(outputDir, "data", "graph.json"), {
     artifact_version: artifactVersion,
     dataset: datasetMetadata,
@@ -134,7 +176,14 @@ try {
     nodes,
     edges,
     profiles,
-  });
+  }, true);
+  // Learning pages need summaries and topology only; full node properties live in ApiUnit files.
+  writeJson(join(outputDir, "data", "learning-graph.json"), {
+    artifact_version: artifactVersion,
+    nodes: nodes.map(({ id, canonical_name, node_kind, definition, aliases, tags, status }) => ({ id, canonical_name, node_kind, definition, aliases, tags, status })),
+    edges: edges.map(({ id, edge_type, from_id, to_id, directionality, status }) => ({ id, edge_type, from_id, to_id, directionality, status })),
+    profiles: [],
+  }, true);
   writeJson(join(outputDir, "data", "units", "index.json"), {
     artifact_version: artifactVersion,
     dataset_id: dataset.dataset_id,
@@ -165,7 +214,7 @@ try {
     selection: {
       nodes: "status != deprecated",
       edges: "status != deprecated and both endpoints exported",
-      units: "one current ApiUnit per exported node",
+      units: bundleUnits ? "current ApiUnits grouped into files of up to 32" : "one current ApiUnit per exported node",
       media: includeMedia ? "metadata exported; no binary source assets copied" : "omitted from static artifact",
     },
     counts,
@@ -183,6 +232,8 @@ try {
     },
     files: {
       graph: "data/graph.json",
+      learning: "data/learning.json",
+      learning_graph: "data/learning-graph.json",
       unit_index: "data/units/index.json",
       checksum_list: "SHA256SUMS",
       viewer: "viewer/index.html",
@@ -241,9 +292,9 @@ function stableValue(value) {
   return value;
 }
 
-function writeJson(path, value) {
+function writeJson(path, value, compact = false) {
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, `${JSON.stringify(stableValue(sanitizeValue(value)), null, 2)}\n`, "utf8");
+  writeFileSync(path, `${JSON.stringify(stableValue(sanitizeValue(value)), null, compact ? 0 : 2)}\n`, "utf8");
 }
 
 function sanitizeValue(value) {

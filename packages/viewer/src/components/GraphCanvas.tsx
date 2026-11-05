@@ -286,11 +286,11 @@ export function GraphCanvas() {
         </div>
       )}
 
-      <div className="absolute left-4 top-4 z-20 flex max-w-[min(660px,calc(100%-2rem))] animate-slide-up items-center gap-2 rounded-lg border border-border-subtle bg-elevated/95 px-3 py-2 shadow-panel backdrop-blur-sm">
+      <div className="absolute left-4 top-16 z-20 flex max-w-[min(660px,calc(100%-2rem))] animate-slide-up items-center gap-2 rounded-lg border border-border-subtle bg-elevated/95 px-3 py-2 shadow-panel backdrop-blur-sm">
         <div className={`h-2.5 w-2.5 shrink-0 rounded-full ${selectedNode ? 'bg-accent shadow-glow' : 'bg-node-process'}`} />
         <div className="min-w-0">
           <span className="block truncate text-sm font-semibold text-text-primary">
-            {selectedNode?.name ?? '图谱画布'}
+            {selectedNode?.name ?? '知识网络'}
           </span>
           <span className="block truncate text-[11px] text-text-muted">{canvasSummary}</span>
         </div>
@@ -364,7 +364,7 @@ export function GraphCanvas() {
       )}
 
       {selectedNode && radialBuild && (
-        <div className="pointer-events-none absolute left-4 top-[76px] z-20 max-w-[min(560px,calc(100%-2rem))] rounded-lg border border-border-subtle bg-elevated/90 px-3 py-2 text-[11px] leading-5 text-text-muted shadow-panel backdrop-blur-sm">
+        <div className="pointer-events-none absolute left-4 top-[132px] z-20 max-w-[min(560px,calc(100%-2rem))] rounded-lg border border-border-subtle bg-elevated/90 px-3 py-2 text-[11px] leading-5 text-text-muted shadow-panel backdrop-blur-sm">
           <span className="mr-3 inline-flex items-center gap-1.5 text-text-secondary">
             <span className="h-0.5 w-4 bg-accent" />正式关系
           </span>

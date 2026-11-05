@@ -12,6 +12,7 @@ type Row = Record<string, unknown>;
 
 export interface PublicArtifactManifest extends Row {
   artifact_version?: string;
+  files?: { learning?: string; learning_graph?: string };
   counts?: Record<string, number>;
   source_database?: {
     dataset_id?: string;
@@ -36,6 +37,7 @@ export interface PublicArtifactUnitIndex extends Row {
     name: string;
     kind: string;
     file: string;
+    bundled?: boolean;
   }>;
 }
 

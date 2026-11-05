@@ -20,6 +20,7 @@ interface TextRow {
   canonical_name: string;
   node_kind: string;
   node_layer: string;
+  definition: string;
 }
 
 interface VectorRow extends TextRow {
@@ -45,6 +46,7 @@ export function registerSearchRoutes(app: Hono, sql: Sql): void {
     }
 
     const datasetId = dataset.dataset_id;
+    const book = c.req.query('book')?.trim() || '';
 
     // ── Text search ────────────────────────────────────────
     const textLimit = limitParam * 2;
@@ -56,10 +58,11 @@ export function registerSearchRoutes(app: Hono, sql: Sql): void {
         id,
         name AS canonical_name,
         kind AS node_kind,
-        COALESCE(properties_json->>'node_layer', properties_json->>'layer', '') AS node_layer
+        COALESCE(properties_json->>'node_layer', properties_json->>'layer', '') AS node_layer, definition
       FROM world_nodes
       WHERE dataset_id = ${datasetId}
         AND status != 'deprecated'
+        AND (${book} = '' OR EXISTS (SELECT 1 FROM world_mentions m WHERE m.dataset_id = world_nodes.dataset_id AND m.target_type = 'node' AND m.target_id = world_nodes.id AND m.source_id = ${book}))
         AND (
           name LIKE ${pattern}
           OR definition LIKE ${pattern}
@@ -84,11 +87,12 @@ export function registerSearchRoutes(app: Hono, sql: Sql): void {
                  name AS canonical_name,
                  kind AS node_kind,
                  COALESCE(properties_json->>'node_layer', properties_json->>'layer', '') AS node_layer,
-                 1 - (embedding <=> ${vecStr}::vector) AS similarity
+                 definition, 1 - (embedding <=> ${vecStr}::vector) AS similarity
           FROM world_nodes
           WHERE dataset_id = ${datasetId}
             AND status != 'deprecated'
             AND embedding IS NOT NULL
+            AND (${book} = '' OR EXISTS (SELECT 1 FROM world_mentions m WHERE m.dataset_id = world_nodes.dataset_id AND m.target_type = 'node' AND m.target_id = world_nodes.id AND m.source_id = ${book}))
           ORDER BY embedding <=> ${vecStr}::vector
           LIMIT ${limitParam}
         `;
@@ -116,6 +120,7 @@ export function registerSearchRoutes(app: Hono, sql: Sql): void {
         text_match: true,
         vector_match: false,
         similarity: null,
+        definition: row.definition,
       });
     }
 
@@ -137,6 +142,7 @@ export function registerSearchRoutes(app: Hono, sql: Sql): void {
           text_match: false,
           vector_match: true,
           similarity: row.similarity,
+          definition: row.definition,
         });
       }
     }
@@ -144,6 +150,15 @@ export function registerSearchRoutes(app: Hono, sql: Sql): void {
     const hits = [...fused.values()]
       .sort((a, b) => b.score - a.score || a.canonical_name.localeCompare(b.canonical_name, 'zh-CN'))
       .slice(0, limitParam);
+
+    if (hits.length) {
+      const ids = hits.map((hit) => hit.id);
+      const refs = await sql<{ target_id: string; book_id: string; title: string }[]>`
+        SELECT DISTINCT m.target_id, m.source_id AS book_id, COALESCE(NULLIF(o.title, ''), m.source_id) AS title
+        FROM world_mentions m LEFT JOIN world_textbook_outlines o ON o.dataset_id = m.dataset_id AND o.book_id = m.source_id
+        WHERE m.dataset_id = ${datasetId} AND m.target_type = 'node' AND m.target_id = ANY(${ids}) ORDER BY title`;
+      for (const hit of hits) hit.books = refs.filter((ref) => ref.target_id === hit.id).map(({ book_id, title }) => ({ book_id, title }));
+    }
 
     const response: SearchResponse = {
       query: q,

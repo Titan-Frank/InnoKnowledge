@@ -336,7 +336,10 @@ function loadArtifactUnit(nodeId: string): Promise<ApiUnit | null> {
       const file = findPublicArtifactUnitFile(index, nodeId);
       if (!file) return null;
       const unit = await fetchJson<unknown>(publicArtifactPath(`data/units/${file}`));
-      return isPublicArtifactUnit(unit) ? unit : null;
+      if (isPublicArtifactUnit(unit)) return unit;
+      const bundle = unit as { units?: Record<string, unknown> };
+      const bundledUnit = bundle?.units?.[nodeId];
+      return isPublicArtifactUnit(bundledUnit) ? bundledUnit : null;
     })
     .catch(() => null);
   artifactUnitPromises.set(nodeId, request);
