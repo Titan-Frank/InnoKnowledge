@@ -4,6 +4,7 @@ import { LocateFixed, Minus, Plus } from 'lucide-react';
 import type { LearningAtlas } from '@okm/types';
 import type { AtlasPoint } from './atlas-layout.worker';
 import { indexAtlas } from './atlas-model';
+import { getEntryValue, setEntryValue } from './navigation/NavigationProvider';
 
 type Camera = {
   zoom: number;
@@ -19,14 +20,13 @@ type Label = {
   center: boolean;
 };
 const layouts = new WeakMap<LearningAtlas, AtlasPoint[]>();
-const cameras = new Map<string, Camera>();
-function captureCamera(graph: Graph): Camera {
+function captureCamera(graph: Graph, element: HTMLElement): Camera {
   const position = graph.getPosition();
   return {
     zoom: graph.getZoom(),
     position: [position[0], position[1]],
-    width: window.innerWidth,
-    height: window.innerHeight,
+    width: element.clientWidth,
+    height: element.clientHeight,
   };
 }
 const motion = () =>
@@ -37,6 +37,7 @@ const motion = () =>
 export default function AtlasCanvas({
   graph: data,
   scope,
+  entryId,
   selected,
   highlighted,
   colors,
@@ -44,6 +45,7 @@ export default function AtlasCanvas({
 }: {
   graph: LearningAtlas;
   scope: string;
+  entryId: string;
   selected: string;
   highlighted: Set<string>;
   colors: Map<string, string>;
@@ -55,9 +57,10 @@ export default function AtlasCanvas({
   const queue = useRef<Promise<void>>(Promise.resolve());
   const callback = useRef(onSelect);
   callback.current = onSelect;
-  const selection = useRef({ selected, highlighted });
-  selection.current = { selected, highlighted };
+  const selection = useRef({ selected, highlighted, entryId });
+  selection.current = { selected, highlighted, entryId };
   const cameraKey = useRef('');
+  const cameraEntry = useRef('');
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -166,7 +169,15 @@ export default function AtlasCanvas({
       });
     }
     refreshLabels.current = updateLabels;
-    graph.on('aftertransform', updateLabels);
+    graph.on('aftertransform', () => {
+      updateLabels();
+      if (cameraKey.current)
+        setEntryValue(
+          `camera:${scope}`,
+          captureCamera(graph, element),
+          cameraEntry.current,
+        );
+    });
     graph.on('node:click', (event) =>
       callback.current((event as IElementEvent).target.id),
     );
@@ -174,9 +185,14 @@ export default function AtlasCanvas({
       setHover((event as IElementEvent).target.id),
     );
     graph.on('node:pointerleave', () => setHover(''));
+    graph.on('canvas:click', () => callback.current(''));
     const remember = () => {
       if (!cameraKey.current) return;
-      cameras.set(cameraKey.current, captureCamera(graph));
+      setEntryValue(
+        `camera:${scope}`,
+        captureCamera(graph, element),
+        cameraEntry.current,
+      );
     };
     const observer = new ResizeObserver(() => {
       if (disposed || !element.clientWidth || !element.clientHeight) return;
@@ -193,7 +209,7 @@ export default function AtlasCanvas({
           .then(async () => {
             if (disposed) return;
             const current = selection.current.selected;
-            if (cameraKey.current !== `${scope}:${current || 'overview'}`)
+            if (cameraKey.current !== `${scope}:${selection.current.entryId}`)
               return;
             if (current) await graph.focusElement(current, false);
             else await graph.fitView(undefined, false);
@@ -232,18 +248,25 @@ export default function AtlasCanvas({
       await graph.render();
       if (disposed) return;
       rendered = true;
-      const saved = cameras.get(`${scope}:overview`);
-      if (
+      const saved = getEntryValue<Camera | null>(
+        `camera:${scope}`,
+        null,
+        selection.current.entryId,
+      );
+      const restorable =
         saved &&
-        saved.width === window.innerWidth &&
-        saved.height === window.innerHeight
-      ) {
+        saved.width === element.clientWidth &&
+        saved.height === element.clientHeight;
+      if (restorable) {
         await graph.zoomTo(saved.zoom, false);
         await graph.translateTo(saved.position, false);
       } else await graph.fitView(undefined, false);
       if (disposed) return;
-      cameraKey.current = `${scope}:overview`;
-      remember();
+      cameraKey.current = restorable
+        ? `${scope}:${selection.current.entryId}`
+        : '';
+      cameraEntry.current = selection.current.entryId;
+      if (restorable) remember();
       readyGraph.current = graph;
       updateLabels();
       setReady(true);
@@ -322,15 +345,25 @@ export default function AtlasCanvas({
               : ['faded'];
         await graph.setElementState(states, false);
         if (cancelled || instance.current !== graph) return;
-        const nextKey = `${scope}:${selected || 'overview'}`;
+        const nextKey = `${scope}:${entryId}`;
         if (nextKey !== cameraKey.current) {
-          cameras.set(cameraKey.current, captureCamera(graph));
-          const saved = cameras.get(nextKey);
+          if (cameraKey.current)
+            setEntryValue(
+              `camera:${scope}`,
+              captureCamera(graph, host.current!),
+              cameraEntry.current,
+            );
+          const saved = getEntryValue<Camera | null>(
+            `camera:${scope}`,
+            null,
+            entryId,
+          );
           cameraKey.current = nextKey;
+          cameraEntry.current = entryId;
           if (
             saved &&
-            saved.width === window.innerWidth &&
-            saved.height === window.innerHeight
+            saved.width === host.current?.clientWidth &&
+            saved.height === host.current?.clientHeight
           ) {
             await graph.zoomTo(saved.zoom, motion());
             if (cancelled || instance.current !== graph) return;
@@ -350,7 +383,7 @@ export default function AtlasCanvas({
     return () => {
       cancelled = true;
     };
-  }, [selected, highlighted, ready, data, scope]);
+  }, [selected, highlighted, ready, data, scope, entryId]);
 
   const hovered = index.nodes.get(hover);
   return (
@@ -359,7 +392,7 @@ export default function AtlasCanvas({
         className="atlas-canvas"
         ref={host}
         role="img"
-        aria-label={`完整知识图谱，共 ${data.nodes.length} 个知识、${data.edges.length} 条关系。可通过搜索、教材筛选和知识列表访问所有知识。`}
+        aria-label={`当前知识图谱，共 ${data.nodes.length} 个知识、${data.edges.length} 条关系。可通过搜索、教材筛选和知识列表访问所有知识。`}
       />
       <div className="atlas-labels">
         {labels.map((label) => (

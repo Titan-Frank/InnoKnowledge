@@ -1,4 +1,4 @@
-import type { ApiUnit, LearningAtlas, LearningCatalog, LearningNetwork, LearningNetworkEntry, LearningSectionUnits, MetaResponse, OutlineData, SearchResponse } from '@okm/types';
+import type { ApiUnit, LearningAtlas, LearningCatalog, LearningNetwork, LearningNetworkEntry, LearningSectionUnits, MetaResponse, OutlineData, SearchResponse, PublicTextbookIndex, PublicTextbookPdf } from '@okm/types';
 import { PUBLIC_ARTIFACT_MODE, publicArtifactPath } from '@/lib/runtime';
 import { createPublicArtifactMeta, searchPublicArtifactNodes, type PublicArtifactGraph, type PublicArtifactManifest, type PublicArtifactUnitIndex } from '@/services/public-artifact';
 
@@ -187,4 +187,35 @@ export async function networkEntry(source: string, signal?: AbortSignal): Promis
   }
   const node = [...nodes.values()].sort((a, b) => (degree.get(b.id) || 0) - (degree.get(a.id) || 0) || a.canonical_name.localeCompare(b.canonical_name, 'zh-CN') || a.id.localeCompare(b.id))[0];
   return { node: node ? { id: node.id, name: node.canonical_name, kind: node.node_kind, definition: node.definition || '' } : null };
+}
+
+export async function readerCapabilities(source: string, book: string, signal?: AbortSignal): Promise<{ pdfUrl: string; pdf?: PublicTextbookPdf; ocr: boolean; message: string }> {
+  if (PUBLIC_ARTIFACT_MODE) {
+    const m = await manifest(signal);
+    const index = m.files?.textbooks
+      ? await get<PublicTextbookIndex>(publicArtifactPath(m.files.textbooks), signal)
+      : null;
+    const entry = index?.books[book];
+    const pdf = entry && { ...entry, parts: entry.parts.map(part => ({ ...part, file: publicArtifactPath(part.file) })) };
+    return {
+      pdfUrl: pdf?.parts[0]?.file || '', pdf, ocr: false,
+      message: pdf ? '' : '这本教材的 PDF 尚未发布，可先查看出处摘录。',
+    };
+  }
+  const pdfUrl = `${api(source)}/textbooks/${encodeURIComponent(book)}/original.pdf`;
+  const [pdf, ocr] = await Promise.allSettled([
+    fetch(pdfUrl, { method: 'HEAD', signal }).then(response => {
+      if (response.status === 404) return false;
+      if (!response.ok || !response.headers.get('Content-Type')?.includes('application/pdf')) throw new Error('PDF 服务暂不可用');
+      return true;
+    }),
+    reader(source, book, 0, signal),
+  ]);
+  if (signal?.aborted) throw new DOMException('请求已取消', 'AbortError');
+  const pdfAvailable = pdf.status === 'fulfilled' && pdf.value;
+  const ocrAvailable = ocr.status === 'fulfilled';
+  return {
+    pdfUrl: pdfAvailable ? pdfUrl : '', ocr: ocrAvailable,
+    message: pdf.status === 'rejected' ? 'PDF 服务暂不可用，请重试。' : ocr.status === 'rejected' && !pdfAvailable ? '教材原文暂不可用，可先查看出处摘录，或重试加载。' : '',
+  };
 }

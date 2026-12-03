@@ -5,6 +5,33 @@ import path from 'node:path';
 import test from 'node:test';
 import { listTextbookReaderBooks, loadTextbookReaderPage, resolveTextbookReaderPdf } from './textbook-reader.js';
 
+test('keeps PDF lookup within the textbook and honors a separately mapped original in the catalog', async () => {
+  const repoRoot = await mkdtemp(path.join(tmpdir(), 'okm-reader-pdf-scope-'));
+  const dataRoot = path.join(repoRoot, 'data');
+  const bookRoot = path.join(dataRoot, 'mineru', 'math-book');
+  const sibling = path.join(dataRoot, 'mineru', 'physics-book');
+  const original = path.join(dataRoot, 'textbooks', 'math.pdf');
+  try {
+    await mkdir(bookRoot, { recursive: true });
+    await mkdir(sibling, { recursive: true });
+    await mkdir(path.dirname(original), { recursive: true });
+    await writeFile(path.join(sibling, 'physics.pdf'), '%PDF-1.4 other book');
+    await writeFile(path.join(bookRoot, 'math_layout.pdf'), '%PDF-1.4 annotated');
+    await writeFile(path.join(bookRoot, 'math_origin.pdf'), '%PDF-1.4 rewritten');
+    await writeFile(path.join(bookRoot, 'math_content_list_v2.json'), '[[]]');
+    assert.equal(await resolveTextbookReaderPdf({ repoRoot, datasetId: 'main', bookId: 'math-book' }), null);
+    await writeFile(original, '%PDF-1.4 original');
+    const catalog = await listTextbookReaderBooks(dataRoot, [{
+      book_id: 'math-book',
+      extract_dir: bookRoot,
+      source_pdf_path: original,
+    }]);
+    assert.equal(catalog.find((book) => book.book_id === 'math-book')?.pdf_available, true);
+  } finally {
+    await rm(repoRoot, { recursive: true, force: true });
+  }
+});
+
 test('loads semantic OCR pages and resolves image evidence to a stable block', async () => {
   const repoRoot = await mkdtemp(path.join(tmpdir(), 'okm-reader-'));
   const bookDir = path.join(repoRoot, 'data', 'mineru', 'math-book', 'hybrid_ocr');

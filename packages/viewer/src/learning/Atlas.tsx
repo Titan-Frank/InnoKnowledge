@@ -13,7 +13,16 @@ import {
   X,
 } from 'lucide-react';
 import type { LearningAtlas, LearningBook } from '@okm/types';
-import { MarkdownView } from '@/components/MarkdownView';
+import { KnowledgePreview } from './components/KnowledgePreview';
+import {
+  NavLink,
+  navigate,
+  updateEntryLabel,
+  useEntryState,
+  useNavigation,
+  useRestore,
+} from './navigation/NavigationProvider';
+import { routePath } from './navigation/routes';
 import * as data from './data';
 import { useResource } from './useResource';
 import {
@@ -30,35 +39,6 @@ import './atlas.css';
 const Canvas = lazy(() => import('./AtlasCanvas'));
 const emptyGraph: LearningAtlas = { nodes: [], edges: [] };
 const enc = encodeURIComponent;
-function navigate(path: string) {
-  window.location.hash = path;
-}
-
-function SourceExcerpts({
-  excerpts,
-}: {
-  excerpts: Array<{ id: string; excerpt: string }>;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <details
-      className="atlas-content-details"
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-    >
-      <summary>展开 {excerpts.length} 段教材摘录</summary>
-      {open &&
-        excerpts.map((excerpt) => (
-          <blockquote key={excerpt.id}>
-            <MarkdownView
-              content={excerpt.excerpt}
-              resolveImageUrl={() => undefined}
-            />
-          </blockquote>
-        ))}
-    </details>
-  );
-}
-
 export default function Atlas({
   source,
   books,
@@ -70,6 +50,7 @@ export default function Atlas({
   id: string;
   query: URLSearchParams;
 }) {
+  const { entry } = useNavigation();
   const book = query.get('book') || '';
   const subject = query.get('subject') || '';
   const sectionId = query.get('section') || '';
@@ -79,12 +60,11 @@ export default function Atlas({
   );
   const resource = useResource(source, (signal) => data.atlas(source, signal));
   const all = resource.data || emptyGraph;
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useEntryState('atlas-search', '');
   const [searchOpen, setSearchOpen] = useState(false);
   const [directoryOpen, setDirectoryOpen] = useState(false);
-  const [listOpen, setListOpen] = useState(false);
-  const [listLimit, setListLimit] = useState(40);
-  const [tab, setTab] = useState('understand');
+  const [listOpen, setListOpen] = useEntryState('atlas-list', false);
+  const [listLimit, setListLimit] = useEntryState('atlas-list-limit', 40);
   const [shareState, setShareState] = useState('');
   const searchInput = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLElement>(null);
@@ -221,7 +201,6 @@ export default function Atlas({
     data.unit(source, id, signal),
   );
   const relations = index.adjacent.get(id) || [];
-  const currentUnit = unit.data;
   const subjects = [...new Set(sortedBooks.map(subjectOf))];
   const scopeTitle = selectedBook
     ? cleanBookTitle(selectedBook.title)
@@ -238,24 +217,19 @@ export default function Atlas({
     return `/network${nextId ? `/${enc(nextId)}` : ''}${params.size ? `?${params}` : ''}`;
   }
   function select(nextId: string) {
-    navigate(path(nextId));
+    navigate(path(nextId, { tab: 'understand' }), { replace: !nextId });
     setSearchOpen(false);
     setListOpen(false);
     setDirectoryOpen(false);
   }
   function changeScope(overrides: Record<string, string>) {
-    navigate(path('', overrides));
+    navigate(path('', overrides), { replace: true });
     setSearch('');
     setSearchOpen(false);
     setDirectoryOpen(false);
     setListLimit(40);
   }
   useEffect(() => {
-    setTab('understand');
-    panel.current?.scrollTo(0, 0);
-  }, [id]);
-  useEffect(() => {
-    setListLimit(40);
     setShareState('');
   }, [search, book, subject, sectionId, id]);
   useEffect(() => {
@@ -290,10 +264,40 @@ export default function Atlas({
     }
   }
   const busy = resource.loading || section.loading;
-  const error = resource.error || section.error;
+  const invalidScope =
+    (book && !selectedBook) ||
+    (sectionId &&
+      !outline.loading &&
+      !sections.some((item) => item.id === sectionId));
+  const error =
+    resource.error ||
+    section.error ||
+    (invalidScope ? '教材或章节范围已不可用，请重新选择范围。' : undefined);
+  const local = query.get('mode') === 'local' && Boolean(selected);
+  const visibleGraph = useMemo(
+    () =>
+      local
+        ? {
+            nodes: scoped.nodes.filter((node) => highlighted.has(node.id)),
+            edges: scoped.edges.filter(
+              (edge) =>
+                highlighted.has(edge.from_id) && highlighted.has(edge.to_id),
+            ),
+          }
+        : scoped,
+    [local, scoped, highlighted],
+  );
+  useRestore(!busy && !unit.loading);
+  useEffect(() => {
+    updateEntryLabel(selected ? `图谱 · ${selected.name}` : '图谱', entry.id);
+  }, [selected, entry.id]);
 
   return (
-    <main className={`atlas-page ${selected || listOpen ? 'has-detail' : ''}`}>
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className={`atlas-page ${selected || listOpen ? 'has-detail' : ''}`}
+    >
       <aside
         className={`atlas-directory ${directoryOpen ? 'open' : ''}`}
         aria-label="图谱范围"
@@ -517,6 +521,14 @@ export default function Atlas({
             </button>
           </div>
         )}
+        <div className="atlas-search-context">
+          <span>当前范围 · {scopeTitle}</span>
+          {search.trim() && (
+            <NavLink to={routePath('search', '', { q: search })}>
+              搜索全部知识 →
+            </NavLink>
+          )}
+        </div>
         <div className="atlas-stage">
           {busy ? (
             <div className="atlas-loading" role="status">
@@ -546,8 +558,9 @@ export default function Atlas({
               fallback={<div className="atlas-loading">正在加载图谱…</div>}
             >
               <Canvas
-                graph={scoped}
-                scope={`${source}:${book}:${subject}:${sectionId}`}
+                graph={visibleGraph}
+                entryId={entry.id}
+                scope={`${source}:${book}:${subject}:${sectionId}:${local ? 'local' : 'overview'}`}
                 selected={selected?.id || ''}
                 highlighted={highlighted}
                 colors={colors}
@@ -561,17 +574,30 @@ export default function Atlas({
                 <>
                   <button
                     className="atlas-return"
-                    onClick={() => navigate(path())}
+                    onClick={() => navigate(path(), { replace: true })}
                   >
-                    <ArrowLeft size={15} /> 返回全景
+                    <ArrowLeft size={15} /> 清除选中
                   </button>
                   <div className="atlas-hop-options" aria-label="关联范围">
+                    <button
+                      aria-pressed={local}
+                      onClick={() =>
+                        navigate(
+                          path(id, { mode: local ? 'overview' : 'local' }),
+                          { replace: true },
+                        )
+                      }
+                    >
+                      {local ? '查看全景' : '局部关系'}
+                    </button>
                     {[1, 2, 3].map((value) => (
                       <button
                         key={value}
                         aria-pressed={hops === value}
                         onClick={() =>
-                          navigate(path(id, { hops: String(value) }))
+                          navigate(path(id, { hops: String(value) }), {
+                            replace: true,
+                          })
                         }
                       >
                         {value} 跳
@@ -608,14 +634,20 @@ export default function Atlas({
               >
                 在全部知识中查看
               </button>
-              <button onClick={() => navigate(path())}>返回全景</button>
+              <button onClick={() => navigate(path(), { replace: true })}>
+                返回全景
+              </button>
             </div>
           )}
           <div className="atlas-map-caption" role="status">
             <span>
-              {scoped.nodes.length.toLocaleString()} 个知识 ·{' '}
-              {scoped.edges.length.toLocaleString()} 条关系
-              {book || subject ? ' · 当前范围' : ' · 完整图谱'}
+              {visibleGraph.nodes.length.toLocaleString()} 个知识 ·{' '}
+              {visibleGraph.edges.length.toLocaleString()} 条关系
+              {local
+                ? ' · 局部关系'
+                : book || subject
+                  ? ' · 当前范围'
+                  : ' · 完整图谱'}
             </span>
             <span>圆点 · 知识　菱形 · 方法</span>
           </div>
@@ -625,6 +657,7 @@ export default function Atlas({
         <aside
           className="atlas-detail"
           ref={panel}
+          data-scroll-key="atlas-detail"
           aria-label={listOpen ? '知识列表' : '知识详情'}
         >
           <div className="atlas-detail-head">
@@ -637,7 +670,7 @@ export default function Atlas({
               aria-label="关闭知识面板"
               onClick={() => {
                 if (listOpen) setListOpen(false);
-                else navigate(path());
+                else navigate(path(), { replace: true });
               }}
             >
               <X size={18} />
@@ -674,141 +707,26 @@ export default function Atlas({
             </>
           ) : (
             selected && (
-              <>
-                <h2>{selected.name}</h2>
-                <div className="atlas-detail-books">
-                  {selected.book_ids.map((bookId) => (
-                    <button
-                      key={bookId}
-                      onClick={() => navigate(`/books/${enc(bookId)}`)}
-                    >
-                      <BookOpen size={12} />
-                      {cleanBookTitle(bookById.get(bookId)?.title || bookId)}
-                    </button>
-                  ))}
-                </div>
-                <div className="atlas-tabs" role="group" aria-label="知识内容">
-                  {[
-                    ['understand', '理解'],
-                    ['relations', `关系 ${relations.length}`],
-                    ['sources', '出处'],
-                  ].map(([key, label]) => (
-                    <button
-                      key={key}
-                      aria-pressed={tab === key}
-                      onClick={() => setTab(key)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                {tab === 'understand' && (
-                  <div className="atlas-explanation">
-                    {selected.definition ? (
-                      <div className="atlas-brief">
-                        <MarkdownView content={selected.definition} />
-                      </div>
-                    ) : (
-                      <p>这个知识暂未提供简述，可先查看关系和教材出处。</p>
-                    )}
-                    {currentUnit?.node.properties?.semantic_core?.core_claims
-                      ?.length ? (
-                      <details className="atlas-content-details">
-                        <summary>核心理解</summary>
-                        {currentUnit.node.properties.semantic_core.core_claims.map(
-                          (claim, i) => (
-                            <MarkdownView key={i} content={claim} />
-                          ),
-                        )}
-                      </details>
-                    ) : null}
-                    {currentUnit?.node.properties?.semantic_core?.conditions
-                      ?.length ? (
-                      <details className="atlas-content-details atlas-conditions">
-                        <summary>适用条件</summary>
-                        {currentUnit.node.properties.semantic_core.conditions.map(
-                          (condition, i) => (
-                            <MarkdownView key={i} content={condition} />
-                          ),
-                        )}
-                      </details>
-                    ) : null}
-                    {unit.loading && (
-                      <p className="atlas-detail-note" role="status">
-                        正在读取知识内容…
-                      </p>
-                    )}
-                    {unit.error && (
-                      <p role="alert">
-                        知识内容读取失败{' '}
-                        <button className="learning-link" onClick={unit.retry}>
-                          重试
-                        </button>
-                      </p>
-                    )}
-                    <button
-                      className="atlas-read"
-                      onClick={() =>
-                        navigate(
-                          `/knowledge/${enc(id)}${book ? `?book=${enc(book)}` : ''}`,
-                        )
-                      }
-                    >
-                      完整阅读 <ArrowRight size={16} />
-                    </button>
-                    {relations.length > 0 && (
-                      <section>
-                        <h3>沿着联系，继续探索</h3>
-                        {relations.slice(0, 4).map((edge) => {
-                          const other = index.nodes.get(
-                            edge.from_id === id ? edge.to_id : edge.from_id,
-                          )!;
-                          return (
-                            <button
-                              className="atlas-related"
-                              key={edge.id}
-                              onClick={() => select(other.id)}
-                            >
-                              <span>
-                                <small>
-                                  {edge.directionality === 'directed'
-                                    ? edge.from_id === id
-                                      ? '→ '
-                                      : '← '
-                                    : ''}
-                                  {relationLabels[edge.type] || edge.type}
-                                </small>
-                                {other.name}
-                              </span>
-                              <ChevronRight size={15} />
-                            </button>
-                          );
-                        })}
-                        <button
-                          className="learning-link"
-                          onClick={() => setTab('relations')}
-                        >
-                          查看全部关系 <ArrowRight size={14} />
-                        </button>
-                      </section>
-                    )}
-                  </div>
-                )}
-                {tab === 'relations' && (
+              <KnowledgePreview
+                resource={unit}
+                books={books}
+                id={id}
+                name={selected.name}
+                definition={selected.definition}
+                book={book}
+                section={sectionId}
+                relations={
                   <div className="atlas-relations">
-                    <p className="atlas-detail-note">
-                      以下为当前范围内的直接关系。箭头沿用原始记录的方向。
+                    <p className="learning-muted">
+                      当前范围内有 {relations.length} 条直接关系。
                     </p>
                     {relations.map((edge) => {
                       const other = index.nodes.get(
                         edge.from_id === id ? edge.to_id : edge.from_id,
-                      )!;
+                      );
+                      if (!other) return null;
                       return (
-                        <button
-                          className="atlas-related"
-                          key={edge.id}
-                          onClick={() => select(other.id)}
-                        >
+                        <button key={edge.id} onClick={() => select(other.id)}>
                           <span>
                             <small>
                               {edge.directionality === 'directed'
@@ -824,70 +742,9 @@ export default function Atlas({
                         </button>
                       );
                     })}
-                    {!relations.length && <p>当前范围暂无直接关系。</p>}
-                    <button
-                      className="atlas-more"
-                      onClick={() => navigate(`${path(id, { view: 'local' })}`)}
-                    >
-                      打开局部关系视图 <GitBranch size={14} />
-                    </button>
                   </div>
-                )}
-                {tab === 'sources' && (
-                  <div className="atlas-sources">
-                    <p className="atlas-detail-note">
-                      教材片段与整个知识单元关联。
-                    </p>
-                    {unit.loading && <p role="status">正在读取来源…</p>}
-                    {unit.error && (
-                      <p role="alert">
-                        来源读取失败 <button onClick={unit.retry}>重试</button>
-                      </p>
-                    )}
-                    {currentUnit?.source_fragments.map((fragment, i) => (
-                      <section key={i}>
-                        <h3>
-                          {cleanBookTitle(
-                            bookById.get(fragment.source_id)?.title ||
-                              fragment.source_id,
-                          )}
-                        </h3>
-                        {fragment.page_start != null && (
-                          <small>第 {fragment.page_start} 页</small>
-                        )}
-                        <SourceExcerpts excerpts={fragment.excerpts} />
-                        <button
-                          onClick={() =>
-                            navigate(
-                              `/books/${enc(fragment.source_id)}${fragment.page_start != null ? `?page=${Math.max(0, fragment.page_start - 1)}` : ''}`,
-                            )
-                          }
-                        >
-                          进入教材 <ArrowRight size={14} />
-                        </button>
-                      </section>
-                    ))}
-                    {currentUnit &&
-                      !currentUnit.source_fragments.length &&
-                      currentUnit.evidence.map((evidence) => (
-                        <section key={evidence.id}>
-                          <h3>
-                            {cleanBookTitle(
-                              bookById.get(evidence.source_id)?.title ||
-                                evidence.source_id,
-                            )}
-                          </h3>
-                          <SourceExcerpts excerpts={[evidence]} />
-                        </section>
-                      ))}
-                    {currentUnit &&
-                      !currentUnit.source_fragments.length &&
-                      !currentUnit.evidence.length && (
-                        <p>当前知识暂无可展示的来源片段。</p>
-                      )}
-                  </div>
-                )}
-              </>
+                }
+              />
             )
           )}
         </aside>

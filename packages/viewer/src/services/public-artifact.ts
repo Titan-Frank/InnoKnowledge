@@ -12,7 +12,7 @@ type Row = Record<string, unknown>;
 
 export interface PublicArtifactManifest extends Row {
   artifact_version?: string;
-  files?: { learning?: string; learning_graph?: string };
+  files?: { learning?: string; learning_graph?: string; textbooks?: string };
   counts?: Record<string, number>;
   source_database?: {
     dataset_id?: string;

@@ -31,7 +31,11 @@ async function loadPdfDocument(url: string): Promise<LoadedPdf> {
   return promise;
 }
 
-export function PdfPageCanvas({ url, pageNumber, zoom }: { url: string; pageNumber: number; zoom: number }) {
+export async function pdfPageCount(url: string): Promise<number> {
+  return (await loadPdfDocument(url)).document.numPages;
+}
+
+export function PdfPageCanvas({ url, pageNumber, displayPageNumber = pageNumber, zoom }: { url: string; pageNumber: number; displayPageNumber?: number; zoom: number }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const textLayerRef = useRef<HTMLDivElement>(null);
   const [aspectRatio, setAspectRatio] = useState(521.575 / 737.008);
@@ -93,8 +97,8 @@ export function PdfPageCanvas({ url, pageNumber, zoom }: { url: string; pageNumb
 
   return (
     <div className="relative bg-white" style={{ width: cssWidth, aspectRatio }}>
-      <canvas ref={canvasRef} aria-label={`原 PDF 第 ${pageNumber} 页`} className={`block transition-opacity duration-200 ${status === 'ready' ? 'opacity-100' : 'opacity-0'}`} />
-      <div ref={textLayerRef} className="pdf-text-layer" aria-label={`可选择的 PDF 文本，第 ${pageNumber} 页`} />
+      <canvas ref={canvasRef} aria-label={`原 PDF 第 ${displayPageNumber} 页`} className={`block transition-opacity duration-200 ${status === 'ready' ? 'opacity-100' : 'opacity-0'}`} />
+      <div ref={textLayerRef} className="pdf-text-layer" aria-label={`可选择的 PDF 文本，第 ${displayPageNumber} 页`} />
       {status === 'loading' && <div className="absolute inset-0 grid place-items-center text-xs text-slate-500">正在渲染原 PDF…</div>}
       {status === 'error' && <div className="absolute inset-0 grid place-items-center p-6 text-center text-xs leading-5 text-red-600">原 PDF 页面渲染失败，请检查文件是否仍在教材 OCR 目录中。</div>}
     </div>

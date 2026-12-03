@@ -53,3 +53,5 @@ export type {
 export type {
   OutlineData, OutlineItem,
 } from './outline.js';
+
+export type { PublicTextbookPdfPart, PublicTextbookPdf, PublicTextbookIndex } from './public-textbooks.js';
