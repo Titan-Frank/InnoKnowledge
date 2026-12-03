@@ -26,6 +26,7 @@ __pycache__/
 # Generated runtime artifacts
 tmp/
 output/
+/outputs/pages-release-*/
 runs/
 storage/
 ocr/

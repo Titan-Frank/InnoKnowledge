@@ -73,7 +73,7 @@ function AppStateInner({ children }: { children: ReactNode }) {
   const [sourceConfigs, setSourceConfigsState] = useState<Map<string, SourceConfig>>(new Map());
   const [selectedSourceKey, setSelectedSourceKey] = useState<string | null>(null);
   const [sourceLoading, setSourceLoading] = useState(false);
-  const [workspace, setWorkspace] = useState<Workspace>('graph');
+  const [workspace, setWorkspace] = useState<Workspace>(() => { const requested = new URLSearchParams(window.location.search).get('workspace'); return requested === 'textbook' || requested === 'pipeline' || requested === 'pg' ? requested : 'graph'; });
   const [textbookReaderTarget, setTextbookReaderTarget] = useState<TextbookReaderTarget | null>(null);
 
   const [searchTerm, setSearchTermState] = useState('');

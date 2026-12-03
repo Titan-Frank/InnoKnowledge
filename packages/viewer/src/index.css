@@ -2,25 +2,25 @@
 
 @theme {
   /* Backgrounds */
-  --color-void: #0f1115;
-  --color-deep: #15171d;
-  --color-surface: #191c22;
-  --color-elevated: #20242b;
-  --color-hover: #2b3038;
+  --color-void: #111a1b;
+  --color-deep: #172223;
+  --color-surface: #1b292a;
+  --color-elevated: #223233;
+  --color-hover: #304342;
 
   /* Borders */
-  --color-border-subtle: #303640;
-  --color-border-default: #3e4652;
-  --color-border-strong: #596273;
+  --color-border-subtle: #354847;
+  --color-border-default: #49605e;
+  --color-border-strong: #6e8580;
 
   /* Text */
-  --color-text-primary: #f2f5f7;
-  --color-text-secondary: #c0c7d0;
-  --color-text-muted: #7b8492;
+  --color-text-primary: #f3f5ee;
+  --color-text-secondary: #c5d1c9;
+  --color-text-muted: #9aaca5;
 
   /* Accent */
-  --color-accent: #2563eb;
-  --color-accent-dim: #1d4ed8;
+  --color-accent: #16836f;
+  --color-accent-dim: #126e5d;
 
   /* OKM node type colors */
   --color-node-entity: #3782FF;
@@ -106,22 +106,22 @@
 
 /* Light theme overrides */
 [data-theme="light"] {
-  --color-void: #f6f7f9;
-  --color-deep: #eef1f4;
-  --color-surface: #ffffff;
-  --color-elevated: #f9fafb;
-  --color-hover: #eef2f6;
+  --color-void: #f3f4ee;
+  --color-deep: #e9eee7;
+  --color-surface: #fffefa;
+  --color-elevated: #f7f8f2;
+  --color-hover: #e6eee7;
 
-  --color-border-subtle: #d9e0e7;
-  --color-border-default: #c3ccd7;
-  --color-border-strong: #8c98a8;
+  --color-border-subtle: #dbe3d9;
+  --color-border-default: #c2d0c4;
+  --color-border-strong: #899e91;
 
-  --color-text-primary: #17202a;
-  --color-text-secondary: #485566;
-  --color-text-muted: #6c7787;
+  --color-text-primary: #20332e;
+  --color-text-secondary: #50645a;
+  --color-text-muted: #667a6f;
 
-  --color-accent: #2563eb;
-  --color-accent-dim: #1d4ed8;
+  --color-accent: #137665;
+  --color-accent-dim: #105f53;
 
   --shadow-glow: 0 0 20px rgba(37, 99, 235, 0.18);
   --shadow-glow-soft: 0 0 40px rgba(37, 99, 235, 0.08);
@@ -204,8 +204,7 @@ body {
 }
 
 .okm-app-shell {
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--color-elevated) 64%, var(--color-void)) 0%, var(--color-void) 42%, var(--color-deep) 100%);
+  background: var(--color-void);
 }
 
 .okm-topbar {
@@ -214,12 +213,7 @@ body {
 }
 
 .okm-topbar::after {
-  content: '';
-  position: absolute;
-  inset: auto 12px -1px 12px;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-accent) 54%, transparent), transparent);
-  pointer-events: none;
+  content: none;
 }
 
 .okm-brand-mark,
@@ -236,12 +230,7 @@ body {
     transform 180ms ease;
 }
 
-.okm-control-surface:hover,
-.okm-panel-card:hover,
-.okm-result-card:hover,
-.okm-assistant-trigger:hover {
-  transform: translateY(-1px);
-}
+.okm-control-surface:hover, .okm-result-card:hover, .okm-assistant-trigger:hover { border-color: var(--color-border-default); }
 
 .okm-live-dot {
   display: inline-block;
@@ -257,31 +246,82 @@ body {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--color-surface) 42%, transparent), transparent 52%),
-    var(--color-void);
+  background: var(--color-void);
 }
 
 .okm-canvas-grid::before {
   content: '';
   position: absolute;
   inset: 0;
-  background-image:
-    linear-gradient(color-mix(in srgb, var(--color-border-default) 34%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in srgb, var(--color-border-default) 34%, transparent) 1px, transparent 1px);
-  background-size: 32px 32px;
-  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 0.18));
+  background-image: radial-gradient(color-mix(in srgb, var(--color-border-strong) 48%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px;
+  opacity: .38;
 }
 
 .okm-canvas-spotlight {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0.72;
-  background:
-    linear-gradient(112deg, transparent 0%, color-mix(in srgb, var(--color-accent) 8%, transparent) 38%, transparent 72%),
-    linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--color-surface) 36%, transparent) 100%);
+  opacity: .5;
+  background: radial-gradient(ellipse at 50% 35%, color-mix(in srgb, var(--color-surface) 75%, transparent), transparent 72%);
 }
+
+.okm-topbar { box-shadow: none; }
+.okm-brand-mark { border-radius: 12px; }
+.okm-filter-panel { box-shadow: none; }
+.okm-filter-panel .okm-panel-card { border-color: transparent; background: transparent; }
+.okm-filter-panel .okm-panel-card:hover { transform: none; }
+.okm-filter-toggle {
+  position: absolute; z-index: 25; left: 1rem; bottom: 5.25rem;
+  display: flex; align-items: center; gap: .5rem; padding: .65rem .85rem;
+  border: 1px solid var(--color-border-subtle); border-radius: .7rem;
+  background: var(--color-surface); color: var(--color-text-primary);
+  box-shadow: var(--shadow-panel); font-size: .8rem; font-weight: 600;
+}
+.okm-filter-toggle:hover { background: var(--color-hover); }
+.okm-home-toggle {
+  position: absolute; z-index: 25; top: 1rem; left: 1rem;
+  border: 1px solid var(--color-border-subtle); border-radius: .65rem;
+  padding: .55rem .8rem; background: var(--color-surface); color: var(--color-text-secondary);
+  font-size: .75rem; font-weight: 600;
+}
+.okm-home-toggle:hover { background: var(--color-hover); color: var(--color-text-primary); }
+.okm-welcome { background: var(--color-void); }
+.okm-welcome-inner { max-width: 1150px; margin: 0 auto; padding: clamp(2rem, 6vw, 5.5rem) clamp(1.25rem, 5vw, 4rem) 4rem; }
+.okm-welcome-intro { max-width: 740px; }
+.okm-eyebrow, .okm-section-kicker { color: var(--color-accent); font-size: .75rem; font-weight: 700; letter-spacing: .08em; }
+.okm-eyebrow { display: flex; align-items: center; gap: .55rem; }
+.okm-eyebrow span { width: 1.4rem; height: 2px; background: currentColor; }
+.okm-welcome h1 { margin: 1rem 0; color: var(--color-text-primary); font-size: clamp(2rem, 4vw, 3.5rem); line-height: 1.24; letter-spacing: -.04em; font-weight: 700; }
+.okm-welcome-intro > p, .okm-section-heading p, .okm-empty-books { color: var(--color-text-secondary); font-size: .9rem; line-height: 1.7; }
+.okm-welcome-search { display: flex; align-items: center; gap: .8rem; margin-top: 1.75rem; padding: .9rem 1rem; border: 1px solid var(--color-border-default); border-radius: .8rem; background: var(--color-surface); color: var(--color-text-muted); box-shadow: 0 8px 28px rgb(20 49 40 / 5%); }
+.okm-welcome-search:focus-within { border-color: var(--color-accent); }
+.okm-welcome-search input { min-width: 0; width: 100%; border: 0; background: transparent; color: var(--color-text-primary); font-size: .95rem; outline: none; }
+.okm-welcome-search input:focus { outline: none; }
+.okm-welcome-results { margin-top: .5rem; border: 1px solid var(--color-border-subtle); border-radius: .8rem; background: var(--color-surface); overflow: hidden; }
+.okm-welcome-results button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 1rem; padding: .8rem 1rem; text-align: left; color: var(--color-text-secondary); border-bottom: 1px solid var(--color-border-subtle); }
+.okm-welcome-results button:last-child { border-bottom: 0; }
+.okm-welcome-results button:hover { background: var(--color-hover); }
+.okm-welcome-results strong { display: block; color: var(--color-text-primary); font-size: .9rem; }
+.okm-welcome-results small { display: block; margin-top: .2rem; color: var(--color-text-muted); }
+.okm-welcome-results p { margin: 0; padding: 1rem; color: var(--color-text-muted); font-size: .85rem; }
+.okm-welcome-section { margin-top: 4rem; padding-top: 2rem; border-top: 1px solid var(--color-border-subtle); }
+.okm-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; color: var(--color-text-muted); }
+.okm-section-heading h2 { margin: .45rem 0 .2rem; color: var(--color-text-primary); font-size: 1.3rem; font-weight: 650; }
+.okm-section-heading p { margin: 0; }
+.okm-book-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 245px), 1fr)); gap: .7rem; margin-top: 1.25rem; }
+.okm-book-grid button { display: flex; align-items: center; gap: .75rem; min-height: 4.5rem; padding: .85rem; border: 1px solid var(--color-border-subtle); border-radius: .8rem; background: var(--color-surface); color: var(--color-text-primary); text-align: left; font-size: .85rem; font-weight: 600; }
+.okm-book-grid button:hover { border-color: var(--color-accent); background: var(--color-elevated); }
+.okm-book-icon { display: grid; flex: none; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: .6rem; background: color-mix(in srgb, var(--color-accent) 10%, var(--color-surface)); color: var(--color-accent); }
+.okm-book-arrow { flex: none; margin-left: auto; color: var(--color-text-muted); }
+.okm-overview-link { display: inline-flex; align-items: center; gap: .55rem; margin-top: 2rem; padding: .7rem 0; color: var(--color-accent); font-size: .85rem; font-weight: 650; }
+.okm-overview-link:hover { color: var(--color-accent-dim); }
+.okm-canvas-hint {
+  max-width: 22rem; border-left: 2px solid var(--color-accent); padding: .15rem .75rem;
+  color: var(--color-text-secondary); font-size: .75rem; line-height: 1.6;
+}
+.okm-canvas-hint span { color: var(--color-text-primary); font-size: .875rem; font-weight: 600; }
+.okm-canvas-hint p { margin: .15rem 0 0; }
 
 .okm-tool-dock,
 .okm-assistant-panel {

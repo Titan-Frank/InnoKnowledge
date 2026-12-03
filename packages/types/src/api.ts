@@ -129,6 +129,35 @@ export interface SearchHit {
   text_match: boolean;
   vector_match: boolean;
   similarity: number | null;
+  definition?: string;
+  books?: Array<{ book_id: string; title: string }>;
+}
+
+export interface LearningBook { book_id: string; title: string; subject?: string; stage?: string; grade?: string; publisher?: string; }
+export interface LearningCatalog { dataset_id: string; books: LearningBook[]; }
+export interface LearningNetworkEntry { node: LearningUnitSummary | null; }
+/** Lightweight complete graph for the public explorer. Bodies and evidence load on demand. */
+export interface LearningAtlas {
+  nodes: Array<LearningUnitSummary & { book_ids: string[] }>;
+  edges: Array<{ id: string; type: string; from_id: string; to_id: string; directionality: string }>;
+}
+export interface LearningUnitSummary { id: string; name: string; kind: string; definition: string; }
+export interface LearningSectionUnits { items: LearningUnitSummary[]; total: number; offset: number; }
+export interface LearningNetworkRelation { id: string; type: string; from_id: string; to_id: string; directionality: string; node: LearningUnitSummary; }
+export interface LearningNetwork {
+  center: LearningUnitSummary;
+  /** Paginated direct relationships, independent of the bounded canvas. */
+  relations: LearningNetworkRelation[];
+  total: number;
+  offset: number;
+  interconnections?: Array<{ id: string; type: string; from_id: string; to_id: string; directionality: string }>;
+  neighborhood?: {
+    hops: number;
+    /** Depth along the displayed expansion paths, not a dependency claim. */
+    nodes: Array<LearningUnitSummary & { depth: number }>;
+    edges: Array<{ id: string; type: string; from_id: string; to_id: string; directionality: string }>;
+    truncated: boolean;
+  };
 }
 
 export interface SearchResponse {

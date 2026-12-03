@@ -96,7 +96,7 @@ function compareTypes(a: string, b: string): number {
   return typeLabel(a).localeCompare(typeLabel(b), 'zh-CN');
 }
 
-export function FilterPanel() {
+export function FilterPanel({ onClose }: { onClose: () => void }) {
   const appState = useAppState();
   const {
     knowledgeGraph, selectedTypes, selectedBook,
@@ -181,15 +181,16 @@ export function FilterPanel() {
   if (!knowledgeGraph) return null;
 
   return (
-    <aside className="order-2 flex max-h-[30vh] w-full shrink-0 flex-col overflow-hidden border-t border-border-subtle bg-surface/95 shadow-panel backdrop-blur sm:max-h-[36vh] lg:order-none lg:max-h-none lg:w-80 lg:border-r lg:border-t-0">
+    <aside className="okm-filter-panel order-2 flex max-h-[30vh] w-full shrink-0 flex-col overflow-hidden border-t border-border-subtle bg-surface/95 sm:max-h-[36vh] lg:order-none lg:max-h-none lg:w-80 lg:border-r lg:border-t-0" aria-label="图谱筛选">
       <div className="flex items-center justify-between gap-3 border-b border-border-subtle px-4 py-3">
         <div className="flex items-center gap-2">
           <Filter className="h-4 w-4 text-accent" />
-          <div className="text-sm font-semibold text-text-primary">图谱筛选</div>
+          <div><div className="text-sm font-semibold text-text-primary">探索知识</div><div className="mt-0.5 text-[11px] text-text-muted">选择你想看到的内容</div></div>
         </div>
-        <div className="rounded-full border border-border-subtle bg-elevated px-2 py-0.5 text-[11px] text-text-muted">
+        <div className="ml-auto rounded-full border border-border-subtle bg-elevated px-2 py-0.5 text-[11px] text-text-muted">
           {selectedTypes.size}/{knowledgeGraph.availableTypes.length}
         </div>
+        <button type="button" onClick={onClose} aria-label="收起图谱筛选" className="flex h-8 w-8 items-center justify-center rounded-lg text-text-muted hover:bg-hover hover:text-text-primary"><X className="h-4 w-4" /></button>
       </div>
 
       <div className="grid grid-cols-3 gap-2 border-b border-border-subtle bg-elevated/45 px-3 py-2">

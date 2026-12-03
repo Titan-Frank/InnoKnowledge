@@ -216,15 +216,15 @@ async function findReaderPdf(root: string, bookId: string, depth = 0): Promise<s
   const entries = await readdir(root, { withFileTypes: true }).catch(() => []);
   const exact = entries.find((entry) => entry.isFile() && entry.name === `${bookId}.pdf`);
   if (exact) return path.join(root, exact.name);
-  const pdf = entries.find((entry) => entry.isFile() && /\.pdf$/i.test(entry.name));
-  if (pdf) return path.join(root, pdf.name);
-  if (depth >= 2) return null;
+  const pdfs = entries.filter((entry) => entry.isFile() && /\.pdf$/i.test(entry.name) && !/_(?:layout|origin)\.pdf$/i.test(entry.name));
+  const candidates = pdfs.map((entry) => path.join(root, entry.name));
+  if (depth >= 2) return candidates.length === 1 ? candidates[0]! : null;
   for (const entry of entries) {
     if (!entry.isDirectory() || entry.isSymbolicLink() || entry.name.startsWith('.') || entry.name === 'images') continue;
     const found = await findReaderPdf(path.join(root, entry.name), bookId, depth + 1);
-    if (found) return found;
+    if (found) candidates.push(found);
   }
-  return null;
+  return candidates.length === 1 ? candidates[0]! : null;
 }
 
 export async function resolveTextbookReaderPdf(input: LoadTextbookReaderInput): Promise<string | null> {
@@ -243,8 +243,17 @@ export async function resolveTextbookReaderPdf(input: LoadTextbookReaderInput): 
     if (info?.isFile() && /\.pdf$/i.test(resolved)) return resolved;
     let directory = info?.isDirectory() ? resolved : info?.isFile() ? path.dirname(resolved) : null;
     for (let level = 0; directory && level <= 2; level += 1) {
-      const found = await findReaderPdf(directory, input.bookId, 0);
-      if (found) return found;
+      // Search recursively only within the supplied book directory. Ancestors
+      // may contain other textbooks, so only accept a directly named PDF there.
+      if (level === 0) {
+        const found = await findReaderPdf(directory, input.bookId, 0);
+        if (found) return found;
+      } else {
+        for (const name of [input.bookId, path.basename(directory)]) {
+          const pdf = path.join(directory, `${name}.pdf`);
+          if ((await stat(pdf).catch(() => null))?.isFile()) return pdf;
+        }
+      }
       const parent = path.dirname(directory);
       directory = parent === directory ? null : parent;
     }
@@ -332,9 +341,25 @@ export async function listTextbookReaderBooks(
       if (root !== preferredRoot) legacyRoots.add(root);
     }
   }
-  const catalogBooks = books
+  const sourceById = new Map(sourceMappings.map((source) => [source.book_id, source]));
+  const catalogBooks = await Promise.all(books
     .filter((book) => !legacyRoots.has(book.book_id) || canonicalByRoot.has(book.book_id))
-    .map((book) => ({ ...book, book_id: canonicalByRoot.get(book.book_id) ?? book.book_id }));
+    .map(async (book) => {
+      const bookId = canonicalByRoot.get(book.book_id) ?? book.book_id;
+      const source = sourceById.get(bookId);
+      return {
+        ...book,
+        book_id: bookId,
+        pdf_available: Boolean(await resolveTextbookReaderPdf({
+          repoRoot: path.dirname(dataRoot),
+          dataRoot,
+          datasetId: '',
+          bookId,
+          pdfPath: source?.source_pdf_path,
+          sourcePaths: [path.join(mineruRoot, book.book_id)],
+        })),
+      };
+    }));
   const catalogIds = new Set(catalogBooks.map((book) => book.book_id));
   for (const source of sourceMappings) {
     if (!source.book_id || catalogIds.has(source.book_id)) continue;

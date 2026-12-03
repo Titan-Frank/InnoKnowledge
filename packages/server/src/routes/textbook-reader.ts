@@ -76,14 +76,40 @@ export function registerTextbookReaderRoutes(app: Hono, sql: Sql) {
     });
     if (!pdfPath) return c.json({ error: `Original PDF was not found for textbook '${bookId}'.` }, 404);
     const info = await stat(pdfPath);
-    const body = Readable.toWeb(createReadStream(pdfPath)) as ReadableStream<Uint8Array>;
+    const modified = info.mtime.toUTCString();
+    const headers: Record<string, string> = {
+      'Accept-Ranges': 'bytes',
+      'Cache-Control': 'private, max-age=3600',
+      'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(`${bookId}.pdf`)}`,
+      'Content-Length': String(info.size),
+      'Content-Type': 'application/pdf',
+      'Last-Modified': modified,
+    };
+    if (c.req.method === 'HEAD') return new Response(null, { headers });
+
+    let start = 0;
+    let end = info.size - 1;
+    let status = 200;
+    const range = c.req.header('Range');
+    const ifRange = c.req.header('If-Range');
+    // Multiple ranges are ignored. Browser PDF viewers request single ranges.
+    if (range && !range.includes(',') && (!ifRange || ifRange === modified)) {
+      const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+      if (match && (match[1] || match[2])) {
+        start = match[1] ? Number(match[1]) : Math.max(0, info.size - Number(match[2]));
+        end = match[1] && match[2] ? Math.min(Number(match[2]), info.size - 1) : info.size - 1;
+      }
+      if (!match || (!match[1] && !match[2]) || !Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start > end || start >= info.size) {
+        return new Response(null, { status: 416, headers: { ...headers, 'Content-Length': '0', 'Content-Range': `bytes */${info.size}` } });
+      }
+      status = 206;
+      headers['Content-Range'] = `bytes ${start}-${end}/${info.size}`;
+      headers['Content-Length'] = String(end - start + 1);
+    }
+    const body = Readable.toWeb(createReadStream(pdfPath, { start, end })) as ReadableStream<Uint8Array>;
     return new Response(body, {
-      headers: {
-        'Cache-Control': 'private, max-age=3600',
-        'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(`${bookId}.pdf`)}`,
-        'Content-Length': String(info.size),
-        'Content-Type': 'application/pdf',
-      },
+      status,
+      headers,
     });
   });
 

@@ -16,6 +16,7 @@ export type {
   BundleSourceInfo, ApiBookBundle, BundleResponse, SemanticNeighbor, SemanticNeighborsResponse,
   AnnotationLessonSummary, AnnotationTextbookSummary, AnnotationTextbookListResponse, AnnotationLessonTextResponse,
   NodeCardResponse, UnitResponse, SearchHit, SearchResponse, ApiErrorResponse,
+  LearningBook, LearningCatalog, LearningUnitSummary, LearningSectionUnits, LearningNetworkRelation, LearningNetwork, LearningNetworkEntry, LearningAtlas,
   UnitRetrievalMode, UnitRetrievalExecutionMode, UnitRetrievalHit, UnitRetrievalResponse,
   GroundedGenerationRequest, GroundedGenerationCitation, GroundedGenerationInvalidCitation, GroundedGenerationResponse,
   GroundedGenerationStreamEvent,
@@ -52,3 +53,5 @@ export type {
 export type {
   OutlineData, OutlineItem,
 } from './outline.js';
+
+export type { PublicTextbookPdfPart, PublicTextbookPdf, PublicTextbookIndex } from './public-textbooks.js';

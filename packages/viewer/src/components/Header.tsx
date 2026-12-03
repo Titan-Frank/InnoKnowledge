@@ -19,7 +19,7 @@ type ExportState =
   | { status: 'success'; total: number }
   | { status: 'error'; failed: number; total: number };
 
-export function Header() {
+export function Header({ showGraphSearch }: { showGraphSearch: boolean }) {
   const {
     themeMode, setThemeMode,
     searchTerm, setSearchTerm,
@@ -146,8 +146,7 @@ export function Header() {
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <div className="truncate text-sm font-semibold tracking-tight text-text-primary">知识地图</div>
-              <span className="okm-live-dot" aria-hidden="true" />
+              <div className="truncate text-sm font-semibold tracking-tight text-text-primary">Open Knowledge Map</div>
             </div>
             <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] text-text-muted">
               <span className="truncate">{sourceLabel ?? '等待数据源'}</span>
@@ -212,7 +211,7 @@ export function Header() {
 
           <div className="min-w-0 flex-1" />
 
-          {workspace === 'graph' && <label className={`okm-control-surface order-3 flex h-9 w-full min-w-0 items-center gap-2 rounded-lg border px-3 transition-colors sm:order-none sm:w-72 lg:w-80 ${
+          {workspace === 'graph' && showGraphSearch && <label className={`okm-control-surface order-3 flex h-9 w-full min-w-0 items-center gap-2 rounded-lg border px-3 transition-colors sm:order-none sm:w-72 lg:w-80 ${
             searchFocused
               ? 'border-accent bg-elevated shadow-glow-soft'
               : serverSearchError
@@ -227,7 +226,7 @@ export function Header() {
               onChange={(e) => handleSearchChange(e.target.value)}
               onFocus={() => setSearchFocused(true)}
               onBlur={() => setSearchFocused(false)}
-              placeholder="搜索知识对象"
+              placeholder="搜索知识、概念或方法"
               aria-label="搜索知识对象"
               className="min-w-0 flex-1 bg-transparent text-xs text-text-primary placeholder:text-text-muted outline-none"
             />
